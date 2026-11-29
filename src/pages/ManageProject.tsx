@@ -278,9 +278,9 @@ const ManageProject = () => {
 
             // Append Footer
             exportData.push(
-                { "No": "", "Kode": "", "Uraian Pekerjaan": "Subtotal", "Satuan": "", "Volume": 0, "Harga Satuan": 0, "Jumlah Harga": subtotal },
-                { "No": "", "Kode": "", "Uraian Pekerjaan": "PPN 11%", "Satuan": "", "Volume": 0, "Harga Satuan": 0, "Jumlah Harga": ppn },
-                { "No": "", "Kode": "", "Uraian Pekerjaan": "TOTAL", "Satuan": "", "Volume": 0, "Harga Satuan": 0, "Jumlah Harga": total }
+                { "No": null, "Kode": "", "Uraian Pekerjaan": "Subtotal", "Satuan": "", "Volume": 0, "Harga Satuan": 0, "Jumlah Harga": subtotal },
+                { "No": null, "Kode": "", "Uraian Pekerjaan": "PPN 11%", "Satuan": "", "Volume": 0, "Harga Satuan": 0, "Jumlah Harga": ppn },
+                { "No": null, "Kode": "", "Uraian Pekerjaan": "TOTAL", "Satuan": "", "Volume": 0, "Harga Satuan": 0, "Jumlah Harga": total }
             );
 
             const ws = XLSX.utils.json_to_sheet(exportData);
