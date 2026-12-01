@@ -350,7 +350,7 @@ const ManageProject = () => {
         }
 
         // Kita hanya mengupdate kolom yang ada di database saat ini
-        const { error } = await supabase
+        const { data: updatedRows, error } = await supabase
             .from('sigap_pengawasan')
             .update({
                 nama_proyek: contractData.name,
@@ -363,11 +363,18 @@ const ManageProject = () => {
                 nomor_spmk: contractData.spmkNumber,
                 durasi: contractData.executionDuration ? parseInt(contractData.executionDuration.replace(/\D/g, '')) : null,
             })
-            .eq('id', project.id);
+            .eq('id', project.id)
+            .select('id');
 
         if (error) {
             console.error("Gagal update proyek:", error);
             toast.error("Gagal menyimpan perubahan ke database");
+            return;
+        }
+
+        // RLS tidak mengembalikan error untuk baris yang tidak boleh diubah, hanya 0 baris.
+        if (!updatedRows || updatedRows.length === 0) {
+            toast.error("Anda tidak berhak mengubah paket pekerjaan ini. Hanya PPTK pemilik paket, PPK, atau Admin yang bisa mengubahnya.");
             return;
         }
 
