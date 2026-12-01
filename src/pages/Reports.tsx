@@ -23,6 +23,10 @@ import { useState, useEffect, useRef } from "react";
 import { storage, Project, DailyReport, DKHMaster } from "@/lib/storage";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase";
+import { ambilLokasi, capFoto, formatKoordinat } from "@/lib/offline/stampPhoto";
+import { antrian, LaporanAntrian } from "@/lib/offline/antrian";
+import { cache } from "@/lib/offline/db";
+import { BannerAntrian, kirimAntrian } from "@/components/AntrianLaporan";
 
 // Interface for Backup Data Item
 interface BackupItem {
@@ -78,11 +82,16 @@ const Reports = () => {
   // Load daftar proyek dari Supabase (fallback ke localStorage jika kosong/error)
   useEffect(() => {
     const loadProjects = async () => {
+      const kunciCache = `proyek_${user?.id}`;
       const { data, error } = await supabase
         .from('sigap_pengawasan')
         .select('*')
         .order('created_at', { ascending: false });
-      if (error || !data || data.length === 0) {
+      if (error) {
+        // Offline / gagal koneksi: pakai daftar paket terakhir yang tersimpan di HP
+        const tersimpan = await cache.get<Project[]>(kunciCache);
+        setProjects(tersimpan && tersimpan.length > 0 ? tersimpan : storage.getProjects());
+      } else if (!data || data.length === 0) {
         setProjects(storage.getProjects());
       } else {
         const mapped: Project[] = data.map((p: any) => ({
@@ -100,6 +109,17 @@ const Reports = () => {
           dkhItems: [],
         }));
         setProjects(mapped);
+        cache.set(kunciCache, mapped);
+        // Simpan juga item DKH semua paket agar formulir tetap bisa diisi saat offline
+        const { data: semuaDkh } = await supabase
+          .from('sigap_dkh_items')
+          .select('*')
+          .in('project_id', mapped.map(p => p.id));
+        if (semuaDkh) {
+          for (const p of mapped) {
+            cache.set(`dkh_${p.id}`, semuaDkh.filter((d: any) => String(d.project_id) === String(p.id)));
+          }
+        }
       }
     };
     if (user) loadProjects();
@@ -109,11 +129,18 @@ const Reports = () => {
     if (selectedProjectId && projects.length > 0) {
       // Load DKH items for selected project from Supabase (fallback ke localStorage)
       const loadProjectDetail = async () => {
-        const { data: dkhData, error: dkhError } = await supabase
+        const hasilDkh = await supabase
           .from('sigap_dkh_items')
           .select('*')
           .eq('project_id', selectedProjectId);
-        let dkhItems: DKHMaster[] = (!dkhError && dkhData && dkhData.length > 0) ? dkhData.map((item: any) => ({
+        let dkhData: any[] | null = hasilDkh.data;
+        const dkhError = hasilDkh.error;
+        if (dkhError) {
+          dkhData = (await cache.get<any[]>(`dkh_${selectedProjectId}`)) || null;
+        } else if (dkhData) {
+          cache.set(`dkh_${selectedProjectId}`, dkhData);
+        }
+        let dkhItems: DKHMaster[] = (dkhData && dkhData.length > 0) ? dkhData.map((item: any) => ({
           id: item.id,
           projectId: item.project_id,
           itemCode: item.item_code || '',
@@ -205,6 +232,32 @@ const Reports = () => {
     }
   };
 
+  // Tambah foto: ambil GPS (tanpa internet), cap koordinat + waktu + nama paket, kompres ke JPEG
+  const tambahFoto = async (file: Blob) => {
+    if (photoFiles.length >= 4) {
+      toast.error("Maksimal 4 foto!");
+      return;
+    }
+    setIsLocating(true);
+    try {
+      const lokasi = await ambilLokasi();
+      const jadi = await capFoto(file, { lokasi, namaPaket: selectedProject?.name });
+      const foto = new File([jadi], `foto_${Date.now()}.jpg`, { type: "image/jpeg" });
+      setPhotoFiles(prev => (prev.length >= 4 ? prev : [...prev, foto]));
+      setPreviewUrls(prev => (prev.length >= 4 ? prev : [...prev, URL.createObjectURL(foto)]));
+      if (lokasi) {
+        if (!coords) setCoords(formatKoordinat(lokasi));
+        toast.success(`Foto diambil dengan koordinat ${formatKoordinat(lokasi)}`);
+      } else {
+        toast.warning("Foto diambil, tapi lokasi GPS belum didapat. Pastikan GPS/Lokasi HP aktif.");
+      }
+    } catch (err: any) {
+      toast.error("Gagal memproses foto: " + (err?.message || err));
+    } finally {
+      setIsLocating(false);
+    }
+  };
+
   // CAMERA STATE
   const [isCameraOpen, setIsCameraOpen] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -254,40 +307,9 @@ const Reports = () => {
         context.drawImage(video, 0, 0, canvas.width, canvas.height);
 
         canvas.toBlob((blob) => {
-          if (blob) {
-            const file = new File([blob], `photo_${Date.now()}.png`, { type: 'image/png' });
-
-            if (previewUrls.length >= 4) {
-              toast.error("Maksimal 4 foto!");
-              stopCamera();
-              return;
-            }
-
-            setPhotoFiles(prev => [...prev, file]);
-            setPreviewUrls(prev => [...prev, URL.createObjectURL(file)]);
-
-            // AUTO GPS
-            if (!coords) {
-              setIsLocating(true);
-              navigator.geolocation.getCurrentPosition(
-                (pos) => {
-                  setCoords(`${pos.coords.latitude.toFixed(6)}, ${pos.coords.longitude.toFixed(6)}`);
-                  setIsLocating(false);
-                  toast.success("Foto & Lokasi berhasil diambil!");
-                },
-                (err) => {
-                  console.error(err);
-                  setIsLocating(false);
-                  toast.warning("Foto diambil, tapi gagal mengambil lokasi.");
-                }
-              );
-            } else {
-              toast.success("Foto berhasil diambil!");
-            }
-
-            stopCamera();
-          }
-        }, 'image/png');
+          stopCamera();
+          if (blob) tambahFoto(blob);
+        }, 'image/jpeg', 0.92);
       }
     }
   };
@@ -324,59 +346,18 @@ const Reports = () => {
       return;
     }
 
-    try {
-      // 1. Simpan laporan harian ke Supabase
-      const { data: reportData, error: reportError } = await supabase
-        .from('sigap_daily_reports')
-        .insert({
-          project_id: selectedProjectId,
-          report_date: reportDate,
-          weather,
-          manpower,
-          findings: findings || null,
-          coords: coords || null,
-          photo_urls: previewUrls.length > 0 ? previewUrls : [],
-          is_verified: false,
-          created_by: user?.id || null,
-        })
-        .select()
-        .single();
-
-      if (reportError) throw reportError;
-
-      // 2. Simpan item-item laporan (volume per DKH item)
-      if (reportData && reportItems.length > 0) {
-        const itemsToInsert = reportItems.map(item => ({
-          report_id: reportData.id,
-          dkh_item_id: item.dkhId,
-          day_vol: item.dayVol,
-        }));
-
-        const { error: itemsError } = await supabase
-          .from('sigap_daily_report_items')
-          .insert(itemsToInsert);
-
-        if (itemsError) {
-          console.warn('Gagal simpan item laporan:', itemsError);
-        }
-      }
-
-      toast.success("Laporan Harian berhasil disimpan ke server! Menunggu verifikasi.");
-      // Reset form
+    const resetForm = () => {
       setInputs({});
       setBackupDataMap({});
       setFindings("");
       setCoords("");
       setPhotoFiles([]);
       setPreviewUrls([]);
-    } catch (err: any) {
-      console.error('Gagal menyimpan laporan:', err);
-      if (!DEMO_ENABLED) {
-        // Produksi: jangan simpan diam-diam di browser, data harus masuk server.
-        toast.error(`Gagal menyimpan laporan ke server: ${err.message}`);
-        return;
-      }
-      // Mode demo: fallback ke localStorage jika Supabase gagal
+    };
+
+    // Akun demo tidak punya sesi Supabase: simpan di browser saja
+    if (user?.isDemo) {
+      if (!DEMO_ENABLED) return;
       const report: DailyReport = {
         id: Date.now().toString(),
         projectId: selectedProjectId,
@@ -386,15 +367,52 @@ const Reports = () => {
         isVerified: false,
         items: reportItems,
         coords: coords || "0,0",
-        photoUrls: previewUrls.length > 0 ? previewUrls : [],
+        photoUrls: previewUrls,
         photoUrl: previewUrls[0] || "",
         findings: findings
       };
       storage.saveReport(report);
-      toast.warning(`Tersimpan lokal (offline). Error: ${err.message}`);
-      setInputs({});
-      setBackupDataMap({});
-      setFindings("");
+      toast.success("Laporan demo tersimpan di browser.");
+      resetForm();
+      return;
+    }
+
+    if (!user?.id) {
+      toast.error("Sesi login tidak ditemukan. Silakan login ulang.");
+      return;
+    }
+
+    // Simpan dulu di HP (aman walau tanpa sinyal), lalu kirim bila online
+    const laporan: LaporanAntrian = {
+      id: crypto.randomUUID(),
+      projectId: selectedProjectId,
+      namaPaket: selectedProject.name,
+      reportDate,
+      weather,
+      manpower,
+      findings: findings || null,
+      coords: coords || null,
+      items: reportItems.map(it => ({ dkhId: it.dkhId, dayVol: it.dayVol })),
+      photos: photoFiles,
+      createdBy: user.id,
+      createdAt: Date.now(),
+    };
+
+    try {
+      await antrian.tambah(laporan);
+    } catch (err: any) {
+      toast.error(`Gagal menyimpan laporan di perangkat: ${err?.message || err}`);
+      return;
+    }
+    resetForm();
+
+    if (!navigator.onLine) {
+      toast.info("Tidak ada internet. Laporan disimpan di HP dan akan dikirim otomatis saat online.");
+      return;
+    }
+    const hasil = await kirimAntrian(true);
+    if (hasil.terkirim === 0 && hasil.gagal === 0) {
+      toast.info("Laporan disimpan di HP dan akan dikirim otomatis.");
     }
   };
 
@@ -422,6 +440,10 @@ const Reports = () => {
                 <h1 className="text-3xl font-bold mb-2 text-slate-900">Laporan Lapangan</h1>
                 <p className="text-slate-600">Input data harian untuk pelaporan progress fisik.</p>
               </div>
+            </div>
+
+            <div className="mb-4">
+              <BannerAntrian />
             </div>
 
             <Card>
@@ -513,19 +535,16 @@ const Reports = () => {
                           type="button"
                           variant="outline"
                           className="w-full text-xs"
-                          onClick={() => {
+                          onClick={async () => {
                             setIsLocating(true);
-                            navigator.geolocation.getCurrentPosition(
-                              (pos) => {
-                                setCoords(`${pos.coords.latitude.toFixed(6)}, ${pos.coords.longitude.toFixed(6)}`);
-                                setIsLocating(false);
-                                toast.success("Lokasi ditemukan!");
-                              },
-                              (err) => {
-                                toast.error("Gagal mengambil lokasi: " + err.message);
-                                setIsLocating(false);
-                              }
-                            );
+                            const lokasi = await ambilLokasi();
+                            setIsLocating(false);
+                            if (lokasi) {
+                              setCoords(formatKoordinat(lokasi));
+                              toast.success("Lokasi ditemukan!");
+                            } else {
+                              toast.error("Gagal mengambil lokasi. Pastikan GPS/Lokasi HP aktif dan izin lokasi diberikan.");
+                            }
                           }}
                           disabled={isLocating}
                         >
@@ -621,35 +640,9 @@ const Reports = () => {
                           capture="environment"
                           className="hidden"
                           onChange={(e) => {
-                            if (e.target.files && e.target.files[0]) {
-                              if (previewUrls.length >= 4) {
-                                toast.error("Maksimal 4 foto!");
-                                return;
-                              }
-
-                              const file = e.target.files[0];
-                              setPhotoFiles(prev => [...prev, file]);
-                              setPreviewUrls(prev => [...prev, URL.createObjectURL(file)]);
-
-                              // Auto get location if not set (only for first photo or if missing)
-                              if (!coords) {
-                                setIsLocating(true);
-                                navigator.geolocation.getCurrentPosition(
-                                  (pos) => {
-                                    setCoords(`${pos.coords.latitude.toFixed(6)}, ${pos.coords.longitude.toFixed(6)}`);
-                                    setIsLocating(false);
-                                    toast.success("Foto & Lokasi berhasil diambil!");
-                                  },
-                                  (err) => {
-                                    console.error(err);
-                                    setIsLocating(false);
-                                    toast.warning("Foto diambil, tapi gagal mengambil lokasi.");
-                                  }
-                                );
-                              } else {
-                                toast.success("Foto berhasil ditambahkan!");
-                              }
-                            }
+                            const file = e.target.files?.[0];
+                            e.target.value = "";
+                            if (file) tambahFoto(file);
                           }}
                         />
 

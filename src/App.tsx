@@ -16,6 +16,7 @@ import Verification from "./pages/Verification";
 import WeeklyReport from "./pages/WeeklyReport";
 import MonthlyReport from "./pages/MonthlyReport";
 import IntegrationPage from "./pages/Integration";
+import { SinkronOtomatis } from "@/components/AntrianLaporan";
 
 const queryClient = new QueryClient();
 
@@ -44,6 +45,7 @@ const App = () => (
       <Toaster />
       <Sonner />
       <AuthProvider>
+        <SinkronOtomatis />
         <BrowserRouter>
           <Routes>
             <Route path="/login" element={<Login />} />

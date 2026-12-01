@@ -9,6 +9,7 @@ import { CheckCircle, XCircle, Eye, Calendar, User, Clock, Printer, FileText } f
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/lib/supabase";
+import { resolveFotoUrls } from "@/lib/offline/antrian";
 import { DEMO_ENABLED } from "@/lib/demo";
 
 const Verification = () => {
@@ -63,7 +64,9 @@ const Verification = () => {
                 const allReports = storage.getAllReports();
                 setReports([...allReports].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()));
             } else {
-                const mapped: DailyReport[] = reportData.map((r: any) => ({
+                // Foto disimpan sebagai path di Storage privat: ubah jadi URL bertanda tangan
+                const fotoPerLaporan = await Promise.all(reportData.map((r: any) => resolveFotoUrls(r.photo_urls)));
+                const mapped: DailyReport[] = reportData.map((r: any, idx: number) => ({
                     id: r.id,
                     projectId: r.project_id,
                     date: r.report_date,
@@ -71,8 +74,8 @@ const Verification = () => {
                     manpower: r.manpower || 0,
                     findings: r.findings || '',
                     coords: r.coords || '',
-                    photoUrls: r.photo_urls || [],
-                    photoUrl: r.photo_urls?.[0] || '',
+                    photoUrls: fotoPerLaporan[idx],
+                    photoUrl: fotoPerLaporan[idx][0] || '',
                     isVerified: r.is_verified || false,
                     items: (r.sigap_daily_report_items || []).map((item: any) => ({
                         dkhId: item.dkh_item_id,
