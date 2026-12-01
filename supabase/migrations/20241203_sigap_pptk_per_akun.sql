@@ -69,13 +69,14 @@ AS $$
   END
 $$;
 
-CREATE OR REPLACE FUNCTION sigap_boleh_kelola_paket(p_pptk uuid)
+-- Nama parameter 'pemilik' dipertahankan agar kompatibel dengan versi fungsi sebelumnya.
+CREATE OR REPLACE FUNCTION sigap_boleh_kelola_paket(pemilik uuid)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public
 AS $$
   SELECT CASE sigap_current_role()
     WHEN 'ADMIN' THEN true
     WHEN 'PPK'   THEN true
-    WHEN 'PPTK'  THEN p_pptk = auth.uid()
+    WHEN 'PPTK'  THEN pemilik = auth.uid()
     ELSE false
   END
 $$;
@@ -240,6 +241,9 @@ CREATE POLICY "Profil: admin ubah role" ON profiles
   FOR UPDATE TO authenticated
   USING (sigap_current_role() = 'ADMIN')
   WITH CHECK (sigap_current_role() = 'ADMIN');
+
+-- 8. Bersihkan fungsi versi lama (1 parameter) yang sudah tidak dipakai policy mana pun
+DROP FUNCTION IF EXISTS sigap_boleh_lihat_paket(uuid);
 
 -- ============================================================
 -- Paket lama belum punya PPTK. Admin bisa menetapkannya lewat halaman
