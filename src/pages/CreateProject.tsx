@@ -1,3 +1,4 @@
+import { DEMO_ENABLED } from "@/lib/demo";
 import Header from "@/components/Header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -337,9 +338,36 @@ const CreateProject = () => {
             .select()
             .single();
 
+        if ((projectError || !projectData) && !DEMO_ENABLED) {
+            console.error("Insert Supabase gagal:", projectError);
+            toast.error(`Gagal menyimpan proyek ke server: ${projectError?.message || 'kesalahan server'}`);
+            return;
+        }
+
         if (projectError || !projectData) {
-            console.error("Error insert project:", projectError);
-            toast.error("Gagal menyimpan proyek ke database");
+            console.warn("Insert Supabase gagal, menyimpan ke storage lokal:", projectError);
+            const validLocalItems = items.filter(i => i.description || i.totalPrice > 0);
+            const newLocalProject: Project = {
+                id: `pbd-${Date.now()}`,
+                name: contractData.name,
+                location: contractData.location,
+                fiscalYear: contractData.fiscalYear,
+                contractNo: contractData.contractNo,
+                contractDate: contractData.contractDate,
+                spmkNumber: contractData.spmkNumber,
+                spmkDate: contractData.spmkDate,
+                executionDuration: contractData.executionDuration,
+                hpsValue: contractData.hpsValue || totalContractValue,
+                contractValue: totalContractValue,
+                contractorName: contractData.contractorName,
+                startDate: contractData.startDate,
+                endDate: contractData.endDate,
+                dkhItems: validLocalItems,
+            };
+            storage.saveProject(newLocalProject);
+            localStorage.removeItem("create_project_draft");
+            toast.success("Proyek berhasil disimpan ke Data Lokal (Mode Demo/Localhost)");
+            navigate("/projects");
             return;
         }
 

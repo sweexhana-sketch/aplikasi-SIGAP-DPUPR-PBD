@@ -9,6 +9,7 @@ import { CheckCircle, XCircle, Eye, Calendar, User, Clock, Printer, FileText } f
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/lib/supabase";
+import { DEMO_ENABLED } from "@/lib/demo";
 
 const Verification = () => {
     const { user } = useAuth();
@@ -18,7 +19,7 @@ const Verification = () => {
     const [selectedProject, setSelectedProject] = useState<Project | null>(null);
     const [isPreviewOpen, setIsPreviewOpen] = useState(false);
 
-    // Load laporan dari Supabase
+    // Load laporan dari Supabase (fallback ke localStorage jika kosong/error)
     useEffect(() => {
         const loadData = async () => {
             // 1. Load proyek dari Supabase
@@ -27,9 +28,8 @@ const Verification = () => {
                 .select('id, nama_proyek, lokasi, nilai_kontrak, penyedia_jasa, tanggal_mulai, tanggal_selesai')
                 .order('created_at', { ascending: false });
 
-            let mappedProjects: Project[] = [];
-            if (projData) {
-                mappedProjects = projData.map((p: any) => ({
+            if (projData && projData.length > 0) {
+                const mappedProjects: Project[] = projData.map((p: any) => ({
                     id: p.id,
                     name: p.nama_proyek,
                     location: p.lokasi,
@@ -44,6 +44,8 @@ const Verification = () => {
                     dkhItems: [],
                 }));
                 setProjects(mappedProjects);
+            } else {
+                setProjects(storage.getProjects());
             }
 
             // 2. Load laporan harian dari Supabase + items
@@ -56,17 +58,11 @@ const Verification = () => {
                 `)
                 .order('report_date', { ascending: false });
 
-            if (reportError) {
-                console.error('Gagal memuat laporan dari Supabase:', reportError);
-                // Fallback ke localStorage
-                const allProjects = storage.getProjects();
-                let allReports: DailyReport[] = [];
-                allProjects.forEach(p => {
-                    const projReports = storage.getReports(p.id);
-                    allReports = [...allReports, ...projReports];
-                });
-                setReports(allReports.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()));
-            } else if (reportData) {
+            if (reportError || !reportData || reportData.length === 0) {
+                // Fallback ke data contoh localStorage
+                const allReports = storage.getAllReports();
+                setReports([...allReports].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()));
+            } else {
                 const mapped: DailyReport[] = reportData.map((r: any) => ({
                     id: r.id,
                     projectId: r.project_id,
@@ -91,6 +87,12 @@ const Verification = () => {
 
     const handleVerify = async (reportId: string) => {
         try {
+            if (DEMO_ENABLED && (reportId.startsWith("rep-") || user?.isDemo)) {
+                storage.verifyReport(reportId);
+                setReports(prev => prev.map(r => r.id === reportId ? { ...r, isVerified: true } : r));
+                toast.success("Laporan berhasil diverifikasi (Mode Demo/Lokal)");
+                return;
+            }
             const { error } = await supabase
                 .from('sigap_daily_reports')
                 .update({
@@ -107,15 +109,8 @@ const Verification = () => {
             toast.success("Laporan berhasil diverifikasi");
         } catch (err: any) {
             console.error('Gagal memverifikasi:', err);
-            // Fallback ke localStorage
-            const data = localStorage.getItem("sipro_reports_v1");
-            if (data) {
-                let all: DailyReport[] = JSON.parse(data);
-                all = all.map(r => r.id === reportId ? { ...r, isVerified: true } : r);
-                localStorage.setItem("sipro_reports_v1", JSON.stringify(all));
-            }
-            setReports(prev => prev.map(r => r.id === reportId ? { ...r, isVerified: true } : r));
-            toast.warning(`Diverifikasi secara lokal. Error: ${err.message}`);
+            // Status "terverifikasi" hanya boleh tampil setelah update server berhasil.
+            toast.error(`Gagal memverifikasi laporan: ${err?.message || 'kesalahan server'}`);
         }
     };
 

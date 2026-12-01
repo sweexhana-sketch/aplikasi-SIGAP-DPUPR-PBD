@@ -1,3 +1,4 @@
+import { DEMO_ENABLED } from "@/lib/demo";
 import { toast } from "sonner";
 import { UserRole } from "@/context/AuthContext";
 
@@ -77,41 +78,231 @@ export interface DailyReport {
 }
 
 const STORAGE_KEYS = {
-    PROJECTS: "sipro_projects_v1",
-    REPORTS: "sipro_reports_v1"
+    PROJECTS: "sipro_projects_v2",
+    REPORTS: "sipro_reports_v2"
 };
 
-// --- MOCK DATA GENERATOR ---
+// --- MOCK DATA GENERATOR (DATA CONTOH PAPUA BARAT DAYA) ---
 const INITIAL_PROJECTS: Project[] = [
     {
-        id: "1",
-        name: "Pembangunan Jembatan A",
-        location: "Sorong",
-        fiscalYear: "2024",
-        contractNo: "602/KTR/BM/2024",
-        contractDate: "2024-01-15",
-        hpsValue: 5000000000,
-        contractValue: 4850000000,
-        contractorName: "CV. Kontraktor Maju",
-        startDate: "2024-01-20",
-        endDate: "2024-04-20", // 3 Months duration for demo
+        id: "pbd-1",
+        name: "Peningkatan Jalan Raya Sorong - Klamono (Segmen II)",
+        location: "Kabupaten Sorong",
+        fiscalYear: "2026",
+        contractNo: "620/KTR-BM/DPUPR-PBD/II/2026",
+        contractDate: "2026-02-10",
+        spmkNumber: "620/SPMK-BM/DPUPR-PBD/II/2026",
+        spmkDate: "2026-02-15",
+        executionDuration: "180 Hari Kalender",
+        hpsValue: 12500000000,
+        contractValue: 11850000000,
+        contractorName: "PT. Papua Mandiri Konstruksi",
+        startDate: "2026-02-15",
+        endDate: "2026-08-14",
         dkhItems: [
-            { id: "1-1", projectId: "1", itemCode: "Div.1.1", description: "Mobilisasi", unit: "Ls", contractVol: 1, unitPrice: 50000000, totalPrice: 50000000, weight: 1.03 },
-            { id: "1-2", projectId: "1", itemCode: "Div.2.1", description: "Galian Tanah", unit: "m3", contractVol: 1500, unitPrice: 150000, totalPrice: 225000000, weight: 4.63 },
-            { id: "1-3", projectId: "1", itemCode: "Div.3.1", description: "Pasangan Batu", unit: "m3", contractVol: 800, unitPrice: 1200000, totalPrice: 960000000, weight: 19.79 },
-            { id: "1-4", projectId: "1", itemCode: "Div.4.1", description: "Beton K-300", unit: "m3", contractVol: 400, unitPrice: 1800000, totalPrice: 720000000, weight: 14.84 },
+            { id: "dkh-101", projectId: "pbd-1", itemCode: "Div.1.2", description: "Mobilisasi Peralatan & Alat Berat", unit: "Ls", contractVol: 1, unitPrice: 250000000, totalPrice: 250000000, weight: 2.11 },
+            { id: "dkh-102", projectId: "pbd-1", itemCode: "Div.3.1", description: "Galian Biasa & Pembersihan Badan Jalan", unit: "m3", contractVol: 4500, unitPrice: 120000, totalPrice: 540000000, weight: 4.56 },
+            { id: "dkh-103", projectId: "pbd-1", itemCode: "Div.5.1", description: "Lapis Pondasi Agregat Kelas A", unit: "m3", contractVol: 6200, unitPrice: 650000, totalPrice: 4030000000, weight: 34.01 },
+            { id: "dkh-104", projectId: "pbd-1", itemCode: "Div.6.3", description: "Laston Lapis Aus (AC-WC)", unit: "Ton", contractVol: 3520, unitPrice: 2000000, totalPrice: 7030000000, weight: 59.32 },
+        ],
+        assignedUserId: "4"
+    },
+    {
+        id: "pbd-2",
+        name: "Pembangunan Jembatan Sungai Maruni Kota Sorong",
+        location: "Kota Sorong",
+        fiscalYear: "2026",
+        contractNo: "630/KTR-JB/DPUPR-PBD/III/2026",
+        contractDate: "2026-03-01",
+        spmkNumber: "630/SPMK-JB/DPUPR-PBD/III/2026",
+        spmkDate: "2026-03-05",
+        executionDuration: "210 Hari Kalender",
+        hpsValue: 18500000000,
+        contractValue: 17900000000,
+        contractorName: "PT. Malamoi Karya Utama",
+        startDate: "2026-03-05",
+        endDate: "2026-10-01",
+        dkhItems: [
+            { id: "dkh-201", projectId: "pbd-2", itemCode: "Div.1.2", description: "Mobilisasi & Direksi Keet", unit: "Ls", contractVol: 1, unitPrice: 400000000, totalPrice: 400000000, weight: 2.23 },
+            { id: "dkh-202", projectId: "pbd-2", itemCode: "Div.7.1", description: "Beton Struktur fc' 30 MPa (Abutment & Pilar)", unit: "m3", contractVol: 2500, unitPrice: 3200000, totalPrice: 8000000000, weight: 44.69 },
+            { id: "dkh-203", projectId: "pbd-2", itemCode: "Div.7.3", description: "Baja Tulangan Sirip BJTS 420A", unit: "Kg", contractVol: 190000, unitPrice: 25000, totalPrice: 4750000000, weight: 26.54 },
+            { id: "dkh-204", projectId: "pbd-2", itemCode: "Div.7.6", description: "Tiang Pancang Baja Diameter 600 mm", unit: "m1", contractVol: 1900, unitPrice: 2500000, totalPrice: 4750000000, weight: 26.54 },
+        ]
+    },
+    {
+        id: "pbd-3",
+        name: "Normalisasi Saluran Drainase & Pengendali Banjir Km. 10",
+        location: "Kota Sorong",
+        fiscalYear: "2026",
+        contractNo: "610/KTR-SDA/DPUPR-PBD/I/2026",
+        contractDate: "2026-01-15",
+        spmkNumber: "610/SPMK-SDA/DPUPR-PBD/I/2026",
+        spmkDate: "2026-01-20",
+        executionDuration: "120 Hari Kalender",
+        hpsValue: 4500000000,
+        contractValue: 4320000000,
+        contractorName: "CV. Cendrawasih Papua Abadi",
+        startDate: "2026-01-20",
+        endDate: "2026-05-20",
+        dkhItems: [
+            { id: "dkh-301", projectId: "pbd-3", itemCode: "Div.1.1", description: "Mobilisasi", unit: "Ls", contractVol: 1, unitPrice: 120000000, totalPrice: 120000000, weight: 2.78 },
+            { id: "dkh-302", projectId: "pbd-3", itemCode: "Div.2.1", description: "Pengerukan Sedimen Saluran", unit: "m3", contractVol: 8000, unitPrice: 150000, totalPrice: 1200000000, weight: 27.78 },
+            { id: "dkh-303", projectId: "pbd-3", itemCode: "Div.3.2", description: "Pasangan Batu Kali Mortar Tipe N", unit: "m3", contractVol: 2500, unitPrice: 1200000, totalPrice: 3000000000, weight: 69.44 },
+        ]
+    },
+    {
+        id: "pbd-4",
+        name: "Rehabilitasi Jalan Lingkar Raja Ampat (Waisai - Warsambin)",
+        location: "Kabupaten Raja Ampat",
+        fiscalYear: "2026",
+        contractNo: "620/KTR-RA/DPUPR-PBD/IV/2026",
+        contractDate: "2026-04-05",
+        spmkNumber: "620/SPMK-RA/DPUPR-PBD/IV/2026",
+        spmkDate: "2026-04-10",
+        executionDuration: "150 Hari Kalender",
+        hpsValue: 9200000000,
+        contractValue: 8950000000,
+        contractorName: "PT. Raja Ampat Berkarya",
+        startDate: "2026-04-10",
+        endDate: "2026-09-07",
+        dkhItems: [
+            { id: "dkh-401", projectId: "pbd-4", itemCode: "Div.1.1", description: "Mobilisasi Antar Pulau", unit: "Ls", contractVol: 1, unitPrice: 450000000, totalPrice: 450000000, weight: 5.03 },
+            { id: "dkh-402", projectId: "pbd-4", itemCode: "Div.5.1", description: "Lapis Pondasi Agregat Kelas A", unit: "m3", contractVol: 4000, unitPrice: 875000, totalPrice: 3500000000, weight: 39.11 },
+            { id: "dkh-403", projectId: "pbd-4", itemCode: "Div.5.3", description: "Perkerasan Beton Semen (Rigid Pavement)", unit: "m3", contractVol: 2000, unitPrice: 2500000, totalPrice: 5000000000, weight: 55.86 },
+        ]
+    },
+    {
+        id: "pbd-5",
+        name: "Pembangunan Gedung Kantor UPTD Alat Berat DPUPR",
+        location: "Kabupaten Sorong Selatan",
+        fiscalYear: "2026",
+        contractNo: "640/KTR-CK/DPUPR-PBD/III/2026",
+        contractDate: "2026-03-12",
+        spmkNumber: "640/SPMK-CK/DPUPR-PBD/III/2026",
+        spmkDate: "2026-03-15",
+        executionDuration: "180 Hari Kalender",
+        hpsValue: 6800000000,
+        contractValue: 6500000000,
+        contractorName: "CV. Teminabuan Jaya",
+        startDate: "2026-03-15",
+        endDate: "2026-09-11",
+        dkhItems: [
+            { id: "dkh-501", projectId: "pbd-5", itemCode: "Div.1.1", description: "Pekerjaan Persiapan & Pagar Proyek", unit: "Ls", contractVol: 1, unitPrice: 150000000, totalPrice: 150000000, weight: 2.31 },
+            { id: "dkh-502", projectId: "pbd-5", itemCode: "Div.2.1", description: "Pekerjaan Struktur Beton Bertulang", unit: "m3", contractVol: 1000, unitPrice: 3850000, totalPrice: 3850000000, weight: 59.23 },
+            { id: "dkh-503", projectId: "pbd-5", itemCode: "Div.3.1", description: "Pekerjaan Arsitektur, Atap & MEP", unit: "Ls", contractVol: 1, unitPrice: 2500000000, totalPrice: 2500000000, weight: 38.46 },
         ]
     }
 ];
 
-// Assign the first project to "4" (STAF_DINAS) for testing
-INITIAL_PROJECTS[0].assignedUserId = "4";
+const INITIAL_REPORTS: DailyReport[] = [
+    {
+        id: "rep-101",
+        projectId: "pbd-1",
+        date: new Date(Date.now() - 5 * 86400000).toISOString().split('T')[0],
+        weather: "Cerah",
+        manpower: 28,
+        coords: "-0.884200, 131.294500",
+        findings: "Mobilisasi excavator, grader, dan dump truck selesai 100%. Pembersihan badan jalan STA 0+000 s/d 1+500 berjalan lancar.",
+        isVerified: true,
+        items: [
+            { dkhId: "dkh-101", dayVol: 1 },
+            { dkhId: "dkh-102", dayVol: 1800 }
+        ]
+    },
+    {
+        id: "rep-102",
+        projectId: "pbd-1",
+        date: new Date(Date.now() - 2 * 86400000).toISOString().split('T')[0],
+        weather: "Berawan",
+        manpower: 35,
+        coords: "-0.891500, 131.308200",
+        findings: "Penghamparan dan pemadatan Lapis Pondasi Agregat Kelas A pada STA 0+000 s/d 1+200. Uji kepadatan lapangan memenuhi spesifikasi.",
+        isVerified: true,
+        items: [
+            { dkhId: "dkh-102", dayVol: 1500 },
+            { dkhId: "dkh-103", dayVol: 2400 }
+        ]
+    },
+    {
+        id: "rep-103",
+        projectId: "pbd-1",
+        date: new Date().toISOString().split('T')[0],
+        weather: "Cerah",
+        manpower: 42,
+        coords: "-0.897800, 131.315000",
+        findings: "Pengaspalan trial mix dan penghamparan AC-WC lajur kiri STA 0+000 s/d 0+850. Suhu aspal datang 155°C.",
+        isVerified: false,
+        items: [
+            { dkhId: "dkh-103", dayVol: 1200 },
+            { dkhId: "dkh-104", dayVol: 950 }
+        ]
+    },
+    {
+        id: "rep-201",
+        projectId: "pbd-2",
+        date: new Date(Date.now() - 3 * 86400000).toISOString().split('T')[0],
+        weather: "Cerah",
+        manpower: 45,
+        coords: "-0.876500, 131.261200",
+        findings: "Pemancangan tiang pancang baja diameter 600mm pada Abutment A1 titik 1 s/d 12 selesai. Kalendering memenuhi daya dukung rencana.",
+        isVerified: true,
+        items: [
+            { dkhId: "dkh-201", dayVol: 1 },
+            { dkhId: "dkh-204", dayVol: 850 },
+            { dkhId: "dkh-203", dayVol: 45000 }
+        ]
+    },
+    {
+        id: "rep-202",
+        projectId: "pbd-2",
+        date: new Date(Date.now() - 1 * 86400000).toISOString().split('T')[0],
+        weather: "Hujan",
+        manpower: 38,
+        coords: "-0.876800, 131.261800",
+        findings: "Pengecoran pile cap Abutment A1 menggunakan beton ready mix fc' 30 MPa. Sempat tertunda 2 jam karena hujan deras.",
+        isVerified: false,
+        items: [
+            { dkhId: "dkh-202", dayVol: 650 },
+            { dkhId: "dkh-203", dayVol: 32000 }
+        ]
+    },
+    {
+        id: "rep-301",
+        projectId: "pbd-3",
+        date: new Date(Date.now() - 10 * 86400000).toISOString().split('T')[0],
+        weather: "Cerah",
+        manpower: 30,
+        coords: "-0.889100, 131.321000",
+        findings: "Pengerukan sedimen dan pemasangan pasangan batu kali saluran utama Km. 10 telah mencapai 100% sesuai target kontrak.",
+        isVerified: true,
+        items: [
+            { dkhId: "dkh-301", dayVol: 1 },
+            { dkhId: "dkh-302", dayVol: 8000 },
+            { dkhId: "dkh-303", dayVol: 2500 }
+        ]
+    },
+    {
+        id: "rep-401",
+        projectId: "pbd-4",
+        date: new Date(Date.now() - 1 * 86400000).toISOString().split('T')[0],
+        weather: "Cerah",
+        manpower: 25,
+        coords: "-0.432100, 130.818500",
+        findings: "Mobilisasi material agregat menggunakan LCT tiba di pelabuhan Waisai. Penghamparan agregat Kelas A mulai STA 0+000.",
+        isVerified: false,
+        items: [
+            { dkhId: "dkh-401", dayVol: 1 },
+            { dkhId: "dkh-402", dayVol: 1400 }
+        ]
+    }
+];
 
 export const storage = {
     // --- PROJECTS ---
     getProjects: (): Project[] => {
         const data = localStorage.getItem(STORAGE_KEYS.PROJECTS);
         if (!data) {
+            if (!DEMO_ENABLED) return [];
             localStorage.setItem(STORAGE_KEYS.PROJECTS, JSON.stringify(INITIAL_PROJECTS));
             return INITIAL_PROJECTS;
         }
@@ -145,17 +336,36 @@ export const storage = {
     },
 
     // --- DAILY REPORTS ---
-    getReports: (projectId: string): DailyReport[] => {
+    getAllReports: (): DailyReport[] => {
         const data = localStorage.getItem(STORAGE_KEYS.REPORTS);
-        const all: DailyReport[] = data ? JSON.parse(data) : [];
+        if (!data) {
+            if (!DEMO_ENABLED) return [];
+            localStorage.setItem(STORAGE_KEYS.REPORTS, JSON.stringify(INITIAL_REPORTS));
+            return INITIAL_REPORTS;
+        }
+        return JSON.parse(data);
+    },
+
+    getReports: (projectId: string): DailyReport[] => {
+        const all = storage.getAllReports();
         return all.filter(r => r.projectId === projectId).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
     },
 
     saveReport: (report: DailyReport) => {
-        const data = localStorage.getItem(STORAGE_KEYS.REPORTS);
-        const all: DailyReport[] = data ? JSON.parse(data) : [];
+        const all = storage.getAllReports();
         all.push(report);
         localStorage.setItem(STORAGE_KEYS.REPORTS, JSON.stringify(all));
+    },
+
+    verifyReport: (reportId: string) => {
+        const all = storage.getAllReports().map(r => r.id === reportId ? { ...r, isVerified: true } : r);
+        localStorage.setItem(STORAGE_KEYS.REPORTS, JSON.stringify(all));
+    },
+
+    resetSeedData: () => {
+        if (!DEMO_ENABLED) return;
+        localStorage.setItem(STORAGE_KEYS.PROJECTS, JSON.stringify(INITIAL_PROJECTS));
+        localStorage.setItem(STORAGE_KEYS.REPORTS, JSON.stringify(INITIAL_REPORTS));
     },
 
     // --- ANALYTICS ---
