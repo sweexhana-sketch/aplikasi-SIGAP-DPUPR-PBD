@@ -29,6 +29,7 @@ const DEMO_STORAGE_KEY = "sigap_demo_user_v1";
 interface AuthContextType {
   user: User | null;
   login: (email: string, password: string) => Promise<boolean>;
+  loginWithOAP: (email: string, password: string) => Promise<boolean>;
   loginAsDemo: (roleOrUser: UserRole | User) => void;
   logout: () => void;
   isAuthenticated: boolean;
@@ -139,6 +140,34 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
+  // Login kontraktor memakai akun aplikasi Pendataan Kontraktor OAP.
+  // Server (/api/oap-login) memverifikasi ke OAP lalu memberi token sekali pakai Supabase.
+  const loginWithOAP = async (email: string, password: string): Promise<boolean> => {
+    try {
+      const res = await fetch("/api/oap-login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.token_hash) {
+        toast.error(data.error || "Login dengan akun OAP gagal");
+        return false;
+      }
+      const { error } = await supabase.auth.verifyOtp({ token_hash: data.token_hash, type: "magiclink" });
+      if (error) {
+        toast.error(error.message);
+        return false;
+      }
+      toast.success("Login berhasil dengan akun Pendataan Kontraktor OAP");
+      return true;
+    } catch (err) {
+      console.error(err);
+      toast.error("Terjadi kesalahan saat login dengan akun OAP");
+      return false;
+    }
+  };
+
   const logout = async () => {
     localStorage.removeItem(DEMO_STORAGE_KEY);
     try {
@@ -151,7 +180,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, loginAsDemo, logout, isAuthenticated: !!user, loading }}>
+    <AuthContext.Provider value={{ user, login, loginWithOAP, loginAsDemo, logout, isAuthenticated: !!user, loading }}>
       {!loading && children}
     </AuthContext.Provider>
   );

@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
 import { terbilang } from "@/lib/terbilang";
 import { supabase } from "@/lib/supabase";
+import PenugasanCard from "@/components/PenugasanCard";
 
 const ManageProject = () => {
     const { id } = useParams();
@@ -624,6 +625,11 @@ const ManageProject = () => {
                                 </CardContent>
                             </Card>
                         </div>
+
+                        {/* PENUGASAN (khusus Admin, data asli Supabase) */}
+                        {user?.role === "ADMIN" && !user?.isDemo && !String(project.id).startsWith("pbd-") && (
+                            <PenugasanCard projectId={project.id} />
+                        )}
 
                         {/* ITEMS TABLE */}
                         <Card>

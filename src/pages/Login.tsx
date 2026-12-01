@@ -9,7 +9,8 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 
 const Login = () => {
-  const { login, loginAsDemo } = useAuth();
+  const { login, loginWithOAP, loginAsDemo } = useAuth();
+  const [modeOAP, setModeOAP] = useState(false);
   const navigate = useNavigate();
   
   const [email, setEmail] = useState("");
@@ -20,7 +21,7 @@ const Login = () => {
     e.preventDefault();
     setIsLoading(true);
     
-    const success = await login(email, password);
+    const success = modeOAP ? await loginWithOAP(email, password) : await login(email, password);
     if (success) {
       navigate("/");
     }
@@ -106,7 +107,28 @@ const Login = () => {
                 <User className="w-8 h-8 text-white" />
               </div>
               <h3 className="text-2xl font-black text-white font-outfit tracking-wide">Autentikasi</h3>
-              <p className="text-sm text-slate-400 mt-1">Silakan masuk menggunakan Email dan Password yang terdaftar di Supabase.</p>
+              <p className="text-sm text-slate-400 mt-1">
+                {modeOAP
+                  ? "Kontraktor: masuk dengan Email dan Password akun aplikasi Pendataan Kontraktor OAP."
+                  : "Silakan masuk menggunakan Email dan Password akun SIGAP Anda."}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-1 p-1 mb-5 rounded-lg bg-black/40 border border-white/10 text-xs font-semibold relative z-10">
+              <button
+                type="button"
+                onClick={() => setModeOAP(false)}
+                className={cn("py-2 rounded-md transition-all", !modeOAP ? "bg-cyan-600 text-white" : "text-slate-400 hover:text-white")}
+              >
+                Pegawai / Konsultan
+              </button>
+              <button
+                type="button"
+                onClick={() => setModeOAP(true)}
+                className={cn("py-2 rounded-md transition-all", modeOAP ? "bg-amber-500 text-black" : "text-slate-400 hover:text-white")}
+              >
+                Kontraktor (Akun OAP)
+              </button>
             </div>
 
             <form onSubmit={handleLogin} className="space-y-4">
@@ -139,7 +161,7 @@ const Login = () => {
                   disabled={isLoading}
                   className="w-full bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white font-bold py-6 text-base"
                 >
-                  {isLoading ? "Mengautentikasi..." : "Masuk ke Sistem"}
+                  {isLoading ? "Mengautentikasi..." : modeOAP ? "Masuk dengan Akun OAP" : "Masuk ke Sistem"}
                 </Button>
               </div>
             </form>
