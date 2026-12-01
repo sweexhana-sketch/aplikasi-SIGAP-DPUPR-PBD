@@ -1,3 +1,4 @@
+import { DEMO_ENABLED } from "@/lib/demo";
 import Header from "@/components/Header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -39,8 +40,15 @@ const ManageProject = () => {
                 ]);
 
                 if (error || !data) {
-                    toast.error("Proyek tidak ditemukan");
-                    navigate("/projects");
+                    // Fallback: cek apakah proyek ada di localStorage (Mode Demo / Localhost)
+                    const localProj = storage.getProjectById(id);
+                    if (localProj) {
+                        setProject(localProj);
+                        resetForm(localProj);
+                    } else {
+                        toast.error("Proyek tidak ditemukan");
+                        navigate("/projects");
+                    }
                 } else {
                     // Mapping DKH Items
                     const mappedItems = (dkhData || []).map((item: any) => ({
@@ -278,9 +286,9 @@ const ManageProject = () => {
 
             // Append Footer
             exportData.push(
-                { "No": "", "Kode": "", "Uraian Pekerjaan": "Subtotal", "Satuan": "", "Volume": 0, "Harga Satuan": 0, "Jumlah Harga": subtotal },
-                { "No": "", "Kode": "", "Uraian Pekerjaan": "PPN 11%", "Satuan": "", "Volume": 0, "Harga Satuan": 0, "Jumlah Harga": ppn },
-                { "No": "", "Kode": "", "Uraian Pekerjaan": "TOTAL", "Satuan": "", "Volume": 0, "Harga Satuan": 0, "Jumlah Harga": total }
+                { "No": null, "Kode": "", "Uraian Pekerjaan": "Subtotal", "Satuan": "", "Volume": 0, "Harga Satuan": 0, "Jumlah Harga": subtotal },
+                { "No": null, "Kode": "", "Uraian Pekerjaan": "PPN 11%", "Satuan": "", "Volume": 0, "Harga Satuan": 0, "Jumlah Harga": ppn },
+                { "No": null, "Kode": "", "Uraian Pekerjaan": "TOTAL", "Satuan": "", "Volume": 0, "Harga Satuan": 0, "Jumlah Harga": total }
             );
 
             const ws = XLSX.utils.json_to_sheet(exportData);
@@ -322,6 +330,25 @@ const ManageProject = () => {
     const handleSaveAddendum = async () => {
         if (!project) return;
         
+        const validItems = items.filter(i => i.description || i.totalPrice > 0);
+
+        // Jika proyek lokal (id diawali pbd- atau mode demo), simpan ke storage lokal
+        if (DEMO_ENABLED && (project.id.toString().startsWith("pbd-") || user?.isDemo)) {
+            const newAddendumCount = (project.addendumCount || 0) + 1;
+            const updatedLocalProject: Project = {
+                ...project,
+                ...contractData,
+                contractValue: totalContractValue,
+                dkhItems: validItems,
+                addendumCount: newAddendumCount,
+            };
+            storage.saveProject(updatedLocalProject);
+            setProject(updatedLocalProject);
+            setIsEditing(false);
+            toast.success("Data proyek dan RAB berhasil diperbarui (Data Lokal)");
+            return;
+        }
+
         // Kita hanya mengupdate kolom yang ada di database saat ini
         const { error } = await supabase
             .from('sigap_pengawasan')
@@ -349,7 +376,6 @@ const ManageProject = () => {
         await supabase.from('sigap_dkh_items').delete().eq('project_id', project.id);
 
         // 2. Insert item baru
-        const validItems = items.filter(i => i.description || i.totalPrice > 0);
         if (validItems.length > 0) {
             const itemsToInsert = validItems.map(item => ({
                 project_id: project.id,

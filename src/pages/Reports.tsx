@@ -1,3 +1,4 @@
+import { DEMO_ENABLED } from "@/lib/demo";
 
 import Header from "@/components/Header";
 import { useNavigate } from "react-router-dom";
@@ -19,7 +20,7 @@ import {
 import { Upload, Camera, MapPin, CloudSun, Users, AlertCircle, Printer, Calculator, Trash2, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { useState, useEffect, useRef } from "react";
-import { storage, Project, DailyReport } from "@/lib/storage";
+import { storage, Project, DailyReport, DKHMaster } from "@/lib/storage";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase";
 
@@ -74,19 +75,16 @@ const Reports = () => {
   const [previewUrls, setPreviewUrls] = useState<string[]>([]);
   const [isLocating, setIsLocating] = useState(false);
 
-  // Load daftar proyek dari Supabase
+  // Load daftar proyek dari Supabase (fallback ke localStorage jika kosong/error)
   useEffect(() => {
     const loadProjects = async () => {
       const { data, error } = await supabase
         .from('sigap_pengawasan')
         .select('*')
         .order('created_at', { ascending: false });
-      if (error) {
-        console.error('Gagal memuat proyek:', error);
-        // Fallback ke localStorage jika Supabase gagal
+      if (error || !data || data.length === 0) {
         setProjects(storage.getProjects());
-      } else if (data) {
-        // Map kolom Supabase ke interface Project
+      } else {
         const mapped: Project[] = data.map((p: any) => ({
           id: p.id,
           name: p.nama_proyek,
@@ -109,26 +107,30 @@ const Reports = () => {
 
   useEffect(() => {
     if (selectedProjectId && projects.length > 0) {
-      // Load DKH items for selected project from Supabase
+      // Load DKH items for selected project from Supabase (fallback ke localStorage)
       const loadProjectDetail = async () => {
         const { data: dkhData, error: dkhError } = await supabase
           .from('sigap_dkh_items')
           .select('*')
           .eq('project_id', selectedProjectId);
-        const dkhItems = (!dkhError && dkhData) ? dkhData.map((item: any) => ({
+        let dkhItems: DKHMaster[] = (!dkhError && dkhData && dkhData.length > 0) ? dkhData.map((item: any) => ({
           id: item.id,
           projectId: item.project_id,
           itemCode: item.item_code || '',
           description: item.description || '',
           unit: item.unit || '',
-          contractVol: item.contract_vol || 0,
+          contractVol: item.contract_vol || item.volume || 0,
           unitPrice: item.unit_price || 0,
           totalPrice: item.total_price || 0,
           weight: item.weight || 0,
         })) : [];
         const base = projects.find(p => p.id === selectedProjectId) || null;
+        if (dkhItems.length === 0 && base) {
+          const localProj = storage.getProjectById(selectedProjectId);
+          dkhItems = localProj?.dkhItems || base.dkhItems || [];
+        }
         setSelectedProject(base ? { ...base, dkhItems } : null);
-        setProjectStats(null);
+        setProjectStats(storage.getProjectAnalytics(selectedProjectId));
       };
       setInputs({});
       setBackupDataMap({});
@@ -369,7 +371,12 @@ const Reports = () => {
       setPreviewUrls([]);
     } catch (err: any) {
       console.error('Gagal menyimpan laporan:', err);
-      // Fallback ke localStorage jika Supabase gagal
+      if (!DEMO_ENABLED) {
+        // Produksi: jangan simpan diam-diam di browser, data harus masuk server.
+        toast.error(`Gagal menyimpan laporan ke server: ${err.message}`);
+        return;
+      }
+      // Mode demo: fallback ke localStorage jika Supabase gagal
       const report: DailyReport = {
         id: Date.now().toString(),
         projectId: selectedProjectId,

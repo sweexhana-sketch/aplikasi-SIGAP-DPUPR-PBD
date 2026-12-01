@@ -11,6 +11,10 @@ import { toast } from "sonner";
 // ============================================================
 
 const OAP_BASE_URL = "https://data-kontraktor-oap-web.vercel.app";
+// Kunci opsional. Wajib diset jika API OAP mengaktifkan SIPRO_API_KEY.
+// Catatan: variabel VITE_* ikut masuk ke bundle browser, jadi kunci ini TIDAK rahasia.
+// Pakai kunci khusus read-only yang bisa dirotasi, bukan kunci admin.
+const OAP_API_KEY: string | undefined = import.meta.env.VITE_OAP_API_KEY || undefined;
 
 const STORAGE_KEYS = {
   CONTRACTORS: "sipro_oap_contractors",
@@ -121,6 +125,7 @@ async function oapFetch(path: string, options?: RequestInit): Promise<Response> 
     headers: {
       "Content-Type": "application/json",
       Accept: "application/json",
+      ...(OAP_API_KEY ? { "x-api-key": OAP_API_KEY } : {}),
       ...(options?.headers || {}),
     },
   });

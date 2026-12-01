@@ -1,14 +1,15 @@
-import { useAuth } from "@/context/AuthContext";
+import { useAuth, DEMO_USERS } from "@/context/AuthContext";
+import { DEMO_ENABLED } from "@/lib/demo";
 import { useNavigate } from "react-router-dom";
 import { 
-  Building2, MapPin, Pickaxe, Tractor, ShieldCheck, Sparkles, User
+  Building2, MapPin, Pickaxe, Tractor, ShieldCheck, Sparkles, User, Zap
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 
 const Login = () => {
-  const { login } = useAuth();
+  const { login, loginAsDemo } = useAuth();
   const navigate = useNavigate();
   
   const [email, setEmail] = useState("");
@@ -25,6 +26,11 @@ const Login = () => {
     }
     
     setIsLoading(false);
+  };
+
+  const handleDemoLogin = (demoUser: typeof DEMO_USERS[number]) => {
+    loginAsDemo(demoUser);
+    navigate("/");
   };
 
   return (
@@ -137,6 +143,34 @@ const Login = () => {
                 </Button>
               </div>
             </form>
+
+            {/* Quick Demo Login Panel: hanya tampil di mode development / VITE_ENABLE_DEMO=true */}
+            {DEMO_ENABLED && (
+            <div className="mt-6 pt-5 border-t border-white/10">
+              <div className="flex items-center justify-between mb-3">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+                  <Zap className="w-3.5 h-3.5" /> Akses Cepat Mode Demo (Localhost)
+                </span>
+                <span className="text-[10px] text-slate-400">1-Klik Tanpa Password</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {DEMO_USERS.map((u) => (
+                  <button
+                    key={u.id}
+                    type="button"
+                    onClick={() => handleDemoLogin(u)}
+                    className="text-left px-3 py-2 rounded-lg bg-white/5 hover:bg-cyan-500/15 border border-white/10 hover:border-cyan-500/40 transition-all group"
+                  >
+                    <div className="text-xs font-bold text-white group-hover:text-cyan-300 flex items-center justify-between">
+                      <span>{u.role.replace("_", " ")}</span>
+                      <span className="text-[9px] px-1.5 py-0.5 rounded bg-white/10 text-slate-300">Demo</span>
+                    </div>
+                    <div className="text-[10px] text-slate-400 truncate mt-0.5">{u.name}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+            )}
           </div>
         </div>
         

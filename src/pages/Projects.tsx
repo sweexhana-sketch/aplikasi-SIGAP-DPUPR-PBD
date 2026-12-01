@@ -21,7 +21,7 @@ const Projects = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Fungsi untuk mengambil data dari Supabase
+    // Fungsi untuk mengambil data dari Supabase (dengan fallback ke data contoh lokal)
     const fetchProjects = async () => {
       setLoading(true);
       const { data, error } = await supabase
@@ -29,10 +29,30 @@ const Projects = () => {
         .select('*')
         .order('created_at', { ascending: false });
 
-      if (error) {
-        console.error("Gagal mengambil data dari Supabase:", error);
+      if (!error && data && data.length > 0) {
+        setProjects(data);
       } else {
-        setProjects(data || []);
+        // Fallback ke data contoh lokal untuk pengujian localhost
+        const localProjects = storage.getProjects();
+        const mapped = localProjects.map((p, idx) => {
+          const analytics = storage.getProjectAnalytics(p.id);
+          const prog = analytics ? Math.min(100, Math.round(analytics.overallProgress)) : 0;
+          return {
+            id: p.id,
+            nama_proyek: p.name,
+            lokasi: p.location,
+            penyedia_jasa: p.contractorName,
+            nilai_kontrak: p.contractValue,
+            tanggal_mulai: p.startDate,
+            tanggal_selesai: p.endDate,
+            nomor_kontrak: p.contractNo,
+            nomor_spmk: p.spmkNumber,
+            progress_fisik: prog,
+            status: prog >= 100 || idx === 2 ? 'completed' : 'active',
+            dkhItems: p.dkhItems,
+          };
+        });
+        setProjects(mapped);
       }
       setLoading(false);
     };

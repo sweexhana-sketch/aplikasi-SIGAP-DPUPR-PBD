@@ -1,7 +1,7 @@
 import Header from "@/components/Header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { storage, Project } from "@/lib/storage";
+import { storage, Project, DKHMaster } from "@/lib/storage";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { Printer, Calendar } from "lucide-react";
@@ -41,14 +41,14 @@ const WeeklyReport = () => {
     const [startDate, setStartDate] = useState<string>(monday.toISOString().split('T')[0]);
     const [endDate, setEndDate] = useState<string>(nextSunday.toISOString().split('T')[0]);
 
-    // Load proyek dari Supabase
+    // Load proyek dari Supabase (fallback ke localStorage jika kosong/error)
     useEffect(() => {
         const loadProjects = async () => {
             const { data, error } = await supabase
                 .from('sigap_pengawasan')
                 .select('*')
                 .order('created_at', { ascending: false });
-            if (error || !data) {
+            if (error || !data || data.length === 0) {
                 setProjects(storage.getProjects());
             } else {
                 setProjects(data.map((p: any) => ({
@@ -78,23 +78,27 @@ const WeeklyReport = () => {
                     .from('sigap_dkh_items')
                     .select('*')
                     .eq('project_id', selectedProjectId);
-                const dkhItems = (dkhData || []).map((item: any) => ({
+                let dkhItems: DKHMaster[] = (dkhData && dkhData.length > 0) ? dkhData.map((item: any) => ({
                     id: item.id,
                     projectId: item.project_id,
                     itemCode: item.item_code || '',
                     description: item.description || '',
                     unit: item.unit || '',
-                    contractVol: item.contract_vol || 0,
+                    contractVol: item.contract_vol || item.volume || 0,
                     unitPrice: item.unit_price || 0,
                     totalPrice: item.total_price || 0,
                     weight: item.weight || 0,
-                }));
+                })) : [];
                 const base = projects.find(p => p.id === selectedProjectId);
+                if (dkhItems.length === 0 && base) {
+                    const localProj = storage.getProjectById(selectedProjectId);
+                    dkhItems = localProj?.dkhItems || base.dkhItems || [];
+                }
                 const fullProject = base ? { ...base, dkhItems } : null;
                 setProject(fullProject);
 
                 if (fullProject && fullProject.contractValue > 0) {
-                    // Load laporan dari Supabase dalam rentang tanggal
+                    // Load laporan dari Supabase dalam rentang tanggal (fallback ke localStorage)
                     const s = new Date(startDate);
                     const e = new Date(endDate);
 
@@ -103,15 +107,17 @@ const WeeklyReport = () => {
                         .select(`id, report_date, findings, photo_urls, sigap_daily_report_items(dkh_item_id, day_vol)`)
                         .eq('project_id', selectedProjectId);
 
-                    const allReports = (reportData || []).map((r: any) => ({
-                        id: r.id,
-                        date: r.report_date,
-                        findings: r.findings || '',
-                        photoUrls: r.photo_urls || [],
-                        items: (r.sigap_daily_report_items || []).map((it: any) => ({
-                            dkhId: it.dkh_item_id, dayVol: it.day_vol
+                    const allReports = (reportData && reportData.length > 0)
+                        ? reportData.map((r: any) => ({
+                            id: r.id,
+                            date: r.report_date,
+                            findings: r.findings || '',
+                            photoUrls: r.photo_urls || [],
+                            items: (r.sigap_daily_report_items || []).map((it: any) => ({
+                                dkhId: it.dkh_item_id, dayVol: it.day_vol
+                            }))
                         }))
-                    }));
+                        : storage.getReports(selectedProjectId);
 
                     const periodReports = allReports.filter(r => {
                         const d = new Date(r.date);

@@ -39,12 +39,7 @@ const WebGIS = () => {
     setProjects(allProjects);
 
     // Fetch all reports to show their locations
-    let allReports: DailyReport[] = [];
-    allProjects.forEach(p => {
-      const pReports = storage.getReports(p.id);
-      allReports = [...allReports, ...pReports];
-    });
-    setReports(allReports);
+    setReports(storage.getAllReports());
   }, []);
 
   // Center of Papua Barat Daya (Approximate)
@@ -87,13 +82,16 @@ const WebGIS = () => {
 
                 <LayersControl.Overlay checked name="Lokasi Proyek">
                   <LayerGroup>
-                    {projects.map((p) => {
-                      // Mock Coordinates for Demo based on ID (as Project interface lacks lat/lng)
-                      let lat = -0.8614;
-                      let lng = 131.1244;
-                      const idNum = parseInt(p.id) || 1;
-                      if (idNum % 2 === 0) { lat = -0.88; lng = 131.25; }
-                      if (idNum % 3 === 0) { lat = -0.86; lng = 134.06; }
+                    {projects.map((p, idx) => {
+                      // Koordinat lokasi proyek di Papua Barat Daya (Sorong, Raja Ampat, Sorong Selatan)
+                      const coordsList: [number, number][] = [
+                        [-0.8842, 131.2945], // Kab. Sorong (Sorong - Klamono)
+                        [-0.8765, 131.2612], // Kota Sorong (Jembatan Maruni)
+                        [-0.8891, 131.3210], // Kota Sorong (Drainase Km 10)
+                        [-0.4321, 130.8185], // Kab. Raja Ampat (Waisai)
+                        [-1.4468, 132.0125], // Kab. Sorong Selatan (Teminabuan)
+                      ];
+                      const [lat, lng] = coordsList[idx % coordsList.length];
 
                       return (
                         <Marker
