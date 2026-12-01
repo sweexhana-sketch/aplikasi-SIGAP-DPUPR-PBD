@@ -39,11 +39,24 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 const fetchUserProfile = async (userId: string, email?: string): Promise<User> => {
-  const { data: profile } = await supabase
+  const cacheKey = `sigap_profile_${userId}`;
+  const { data: fresh, error } = await supabase
     .from("profiles")
     .select("name, role")
     .eq("id", userId)
     .single();
+
+  // Simpan profil agar role tetap terbaca saat HP offline di lapangan
+  let profile = fresh as { name?: string; role?: string } | null;
+  if (profile) {
+    localStorage.setItem(cacheKey, JSON.stringify(profile));
+  } else if (error) {
+    try {
+      profile = JSON.parse(localStorage.getItem(cacheKey) || "null");
+    } catch {
+      profile = null;
+    }
+  }
 
   return {
     id: userId,

@@ -8,6 +8,7 @@ import { Printer, Calendar } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/lib/supabase";
+import { resolveFotoUrls } from "@/lib/offline/antrian";
 
 const WeeklyReport = () => {
     const { user } = useAuth();
@@ -107,12 +108,15 @@ const WeeklyReport = () => {
                         .select(`id, report_date, findings, photo_urls, sigap_daily_report_items(dkh_item_id, day_vol)`)
                         .eq('project_id', selectedProjectId);
 
+                    const fotoPerLaporan = reportData
+                        ? await Promise.all(reportData.map((r: any) => resolveFotoUrls(r.photo_urls)))
+                        : [];
                     const allReports = (reportData && reportData.length > 0)
-                        ? reportData.map((r: any) => ({
+                        ? reportData.map((r: any, idx: number) => ({
                             id: r.id,
                             date: r.report_date,
                             findings: r.findings || '',
-                            photoUrls: r.photo_urls || [],
+                            photoUrls: fotoPerLaporan[idx] || [],
                             items: (r.sigap_daily_report_items || []).map((it: any) => ({
                                 dkhId: it.dkh_item_id, dayVol: it.day_vol
                             }))
